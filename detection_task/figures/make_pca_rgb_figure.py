@@ -15,7 +15,7 @@ End feature maps:
 only for the rows of that concept (one fine-tuned backbone per concept in a single figure, the PCA
 being fitted per checkpoint; rows of a concept without a checkpoint are left black).
 
-Run in the DINOv3 env (Python >= 3.10, pods/dinov3_pod/setup_env.sh) with the Mammo-FM codebase.
+Run in the DINOv3 env (Python >= 3.10, detection_task/dinov3/setup_env.sh) with the Mammo-FM codebase.
 """
 
 import argparse
@@ -33,7 +33,7 @@ import torch.nn.functional as F
 from PIL import Image, ImageDraw
 
 FIGURES_DIR = Path(__file__).resolve().parent
-PODS_DIR = FIGURES_DIR.parent
+TASK_DIR = FIGURES_DIR.parent
 DEFAULT_EVAL_DIR = FIGURES_DIR.parents[2] / "eval"
 CHECKPOINTS_DIR = Path("/workspace/checkpoints")
 DEFAULT_MAMMO_FM_CODEBASE = "/workspace/Mammo-FM/src/codebase"
@@ -65,9 +65,9 @@ MODELS = [
 # ----------------------------------------------------------------------------
 # Backbones
 # ----------------------------------------------------------------------------
-def load_pod_module(pod):
-    """Import pods/<pod>/train_detector.py under a unique name (both DINO pods use that file name)."""
-    spec = importlib.util.spec_from_file_location(f"{pod}_train_detector", PODS_DIR / pod / "train_detector.py")
+def load_train_module(model_dir):
+    """Import detection_task/<model_dir>/train_detector.py under a unique name (both DINO folders use that file name)."""
+    spec = importlib.util.spec_from_file_location(f"{model_dir}_train_detector", TASK_DIR / model_dir / "train_detector.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -83,10 +83,10 @@ def build_backbone(backbone, args):
                                            clip_chk_pt=backbone.source)
         net.source_layer_indexes = [26, 37]  # as in RetinaNet_efficientnet
     elif backbone.family == "dinov2":
-        net = load_pod_module("dinov2_pod").DINOv2Backbone(
+        net = load_train_module("dinov2").DINOv2Backbone(
             arch=backbone.source, pretrained=pretrained, cache_dir=str(CHECKPOINTS_DIR)).vit
     else:
-        net = load_pod_module("dinov3_pod").DINOv3Backbone(
+        net = load_train_module("dinov3").DINOv3Backbone(
             arch=backbone.source, pretrained=pretrained, cache_dir=str(CHECKPOINTS_DIR)).vit
 
     if backbone.detector_ckpt:
@@ -286,9 +286,16 @@ def main():
         rgbs = [np.zeros((*image.shape[-2:], 3), dtype=np.uint8) for image in images]
         for ckpt, rows in groups.items():
             group_backbone = dataclasses.replace(backbone, detector_ckpt=ckpt)
-            # Pretrained DINO expects ImageNet statistics; the Mammo backbones and every fine-tuned
-            # backbone were trained with Mammo-FM's.
-            normalization = "imagenet" if backbone.family != "effnet" and not ckpt else "mammo"
+            # Pretrained DINO expects ImageNet statistics and the Mammo backbones Mammo-FM's. A fine-tuned DINO
+            # backbone uses what it was trained with: ImageNet for --input-norm dino (stored in the checkpoint),
+            # Mammo-FM's for older checkpoints.
+            if backbone.family == "effnet":
+                normalization = "mammo"
+            elif not ckpt:
+                normalization = "imagenet"
+            else:
+                stored = torch.load(ckpt, map_location="cpu", mmap=True).get("input_norm", "mammo_fm")
+                normalization = "imagenet" if stored == "dino" else "mammo"
             print(f"\n{backbone.name}: input {size[0]}x{size[1]}, {normalization} normalization, {len(rows)} images")
 
             net = build_backbone(group_backbone, args).to(device)
@@ -318,7 +325,7 @@ def parse_args():
     parser.add_argument("--mammo-fm-codebase", default=os.environ.get("MAMMO_FM_CODEBASE", DEFAULT_MAMMO_FM_CODEBASE))
     parser.add_argument("--models", nargs="+", choices=[m.key for m in MODELS], default=[m.key for m in MODELS])
     parser.add_argument("--detector-ckpt", nargs="*", default=[], metavar="KEY[@CONCEPT]=PATH",
-                        help="Use the fine-tuned backbone of a detector checkpoint, e.g. dinov3_base=/workspace/outputs_finetune/...pth, "
+                        help="Use the fine-tuned backbone of a detector checkpoint, e.g. dinov3_base=/workspace/outputs_finetune_val/...pth, "
                              "or only for one concept's rows, e.g. \"dinov3_base@Suspicious Calcification=...pth\"")
 
     # Images: explicit PNGs, or the first --num-images test images showing each of --concepts

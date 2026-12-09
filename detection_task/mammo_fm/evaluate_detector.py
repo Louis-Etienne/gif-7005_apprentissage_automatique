@@ -68,6 +68,12 @@ def get_validation_dataset(args):
 
     args.df = pd.read_csv(csv_path).fillna(0)
 
+    if "split_role" in args.df.columns:
+
+        raise ValueError(f"{csv_path} is the train/val CSV (its split == \"test\" rows are validation studies); "
+
+                         "evaluate on the original vindr_detection_v1_folds.csv test split.")
+
     if args.dataset.lower() == "vindr":
 
         # Match Mammo-FM training implementation.

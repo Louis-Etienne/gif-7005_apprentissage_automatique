@@ -1,41 +1,47 @@
 #!/usr/bin/env python3
 """
-DINOv3 + RetinaNet concept detector (e.g. "Mass" on ViNDr-Mammo), trained with
-the exact Mammo-FM detection recipe. Sibling of pods/dinov2_pod/train_detector.py.
+DINOv2 + RetinaNet concept detector (e.g. "Mass" on ViNDr-Mammo), trained with
+the exact Mammo-FM detection recipe.
 
 Mirror of Mammo-FM/src/codebase/train_detector.py + Detectors/experiments.py
 (https://github.com/batmanlab/Mammo-FM). Only the image encoder is swapped:
 
     Mammo-FM : EfficientNet-B5 (Mammo-FM CLIP weights) -> C3, C4, C5 -> FPN -> RetinaNet
-    here     : DINOv3 ViT/16                           -> C3, C4, C5 -> FPN -> RetinaNet
+    here     : DINOv2 ViT/14                           -> C3, C4, C5 -> FPN -> RetinaNet
 
-Everything else is imported *unchanged* from the Mammo-FM codebase (dataset +
-imgaug augmentations, RetinaNet/FPN/anchors/focal loss, VOC-style evaluation,
-Adam + grad-clip 0.1, checkpoint names and directory layout).
+Everything else is imported *unchanged* from the Mammo-FM codebase so the
+comparison between backbones is controlled:
+  - data pipeline     Datasets.dataset_utils.get_dataset (same CSV, head(2254),
+                      training/test split, imgaug augmentations, resize=512,
+                      min-max + mean/std normalisation, collater)
+  - detector          Detectors.retinanet.detector_model.RetinaNet
+                      (PyramidFeatures P3-P7, cls/reg heads, anchors, focal loss,
+                      box decoding, NMS)
+  - evaluation        Detectors.experiments.evaluate (VOC-style AP @ IoU 0.5)
+  - optimisation      Adam, constant lr, grad-clip 0.1, same logging / checkpoint
+                      names and output directory layout (get_Paths).
 
-DINOv3 -> C3/C4/C5 adapter (ViTDet-style "simple feature pyramid"):
-  With patch 16 the 512x512 image is fed as is (32x32 tokens = stride 16).
-  Three intermediate blocks (default 50%, 75%, 100% depth, final norm applied)
-  are resampled to the stride-16/32/32 grids (32/16/16) and projected with
+Input normalisation (--input-norm dino, default): the shared data pipeline normalises with Mammo-FM's
+  grayscale mean/std; the backbone maps that back to [0, 1] and applies DINO's own per-channel ImageNet
+  mean/std, so training, validation and evaluation all feed the ViT its pretraining distribution.
+  --input-norm mammo_fm keeps the old behaviour (checkpoints store which one they were trained with).
+
+DINOv2 -> C3/C4/C5 adapter (ViTDet-style "simple feature pyramid"):
+  The 512x512 input is resized to a multiple of 14 (518 by default), three
+  intermediate ViT blocks are taken (default: 50%, 75%, 100% depth, with the
+  final LayerNorm), each token map is resampled to the exact stride-16/32/32
+  grid of the 512 image (32/16/16 for 512) and projected with
   1x1 conv + GN + GELU + 3x3 conv + GN to (256, 512, 1024) channels.
+  Boxes, anchors and FPN therefore live in the same 512x512 frame as Mammo-FM.
   Strides are 16/32/32, not the usual 8/16/32: Mammo-FM's PyramidFeatures
   upsamples C3 and C4 x2 before merging (matching its EfficientNet-B5 outputs),
   so this is what yields P3/P4/P5 at the anchor strides 8/16/32.
 
-Weights: DINOv3 checkpoints are gated. Request access from Meta, then pass the
-emailed URL or a downloaded .pth with --dinov3-weights. They are saved to
---dinov3-cache-dir (default /workspace/checkpoints) and reused on later runs.
-
-Requirements: Python >= 3.10 (DINOv3 code), the Mammo-FM python deps
-(imgaug, albumentations, tensorboard, nltk, transformers, ...) and the Mammo-FM
-repo (--mammo-fm-codebase or PYTHONPATH).
+Requirements: the Mammo-FM conda env (imgaug, albumentations, tensorboard, ...)
+and the Mammo-FM repo (pass --mammo-fm-codebase or put it on PYTHONPATH).
+DINOv2 is loaded via torch.hub (facebookresearch/dinov2); use --dinov2-hub-dir
+and/or --dinov2-weights for offline pods.
 """
-
-import sys
-
-if sys.version_info < (3, 10):
-    raise SystemExit("DINOv3's torch.hub code needs Python >= 3.10 (the Mammo-FM conda env is 3.9). "
-                     "See pods/dinov3_pod/setup_env.sh.")
 
 import argparse
 import collections
@@ -43,12 +49,12 @@ import gc
 import math
 import os
 import pickle
+import sys
 import time
 import traceback
 import warnings
 from contextlib import nullcontext
 from pathlib import Path
-from urllib.parse import urlparse
 
 warnings.filterwarnings("ignore")
 
@@ -105,15 +111,19 @@ def import_mammo_fm(codebase):
                 get_Paths=get_Paths, seed_all=seed_all, timeSince=timeSince)
 
 
+# ----------------------------------------------------------------------------
+# DINOv2 backbone producing (x, C3, C4, C5) like Mammo-FM's EfficientNet
+# ----------------------------------------------------------------------------
+# Statistics DINO was pretrained with (per-channel RGB on [0, 1]); DINOv3's LVD-1689M web models use them too.
+IMAGENET_MEAN = (0.485, 0.456, 0.406)
+IMAGENET_STD = (0.229, 0.224, 0.225)
+INPUT_NORMS = ("dino", "mammo_fm")
 
-# ----------------------------------------------------------------------------
-# DINOv3 backbone producing (x, C3, C4, C5) like Mammo-FM's EfficientNet
-# ----------------------------------------------------------------------------
-DINOV3_ARCHS = {
-    "dinov3_vits16", "dinov3_vits16plus", "dinov3_vitb16",
-    "dinov3_vitl16", "dinov3_vitl16plus", "dinov3_vith16plus",
+
+DINOV2_ARCHS = {
+    "dinov2_vits14", "dinov2_vitb14", "dinov2_vitl14", "dinov2_vitg14",
+    "dinov2_vits14_reg", "dinov2_vitb14_reg", "dinov2_vitl14_reg", "dinov2_vitg14_reg",
 }
-DINOV3_DEFAULT_BASE_URL = "https://dl.fbaipublicfiles.com/dinov3"
 
 
 def _adapter(in_ch, out_ch):
@@ -136,7 +146,7 @@ def _resample(feature, size):
 
 
 def _extract_state_dict(obj):
-    """Accept raw state dicts or common checkpoint wrappers (DINOv3 train ckpts...)."""
+    """Accept raw state dicts or common checkpoint wrappers (DINOv2 train ckpts...)."""
     if isinstance(obj, dict):
         for key in ("teacher", "model", "state_dict", "model_state_dict"):
             if key in obj and isinstance(obj[key], dict):
@@ -150,43 +160,67 @@ def _extract_state_dict(obj):
     return state
 
 
-def _is_url(path):
-    return urlparse(str(path)).scheme in ("http", "https", "file")
+# facebookresearch/dinov2 main switched to PEP 604 annotations (`float | None`) in June 2025,
+# which breaks on Python < 3.10. Pin the last commit before that change (#528).
+DINOV2_HUB_REPO = "facebookresearch/dinov2:b48308a394a04ccb9c4dd3a1f0a4daa1ce0579b8"
 
 
-def _url_filename(url):
-    return Path(urlparse(url).path).name
-
-
-class DINOv3Backbone(nn.Module):
-    """DINOv3 ViT/16 encoder + simple feature pyramid -> (C5, C3, C4, C5)."""
+class DINOv2Backbone(nn.Module):
+    """DINOv2 ViT/14 encoder + simple feature pyramid -> (C5, C3, C4, C5)."""
 
     # Mammo-FM's FPN upsamples C3 and C4 x2 before the top-down merge, so it expects
     # C3/C4/C5 at strides 16/32/32 (as its EfficientNet returns) to get P3/P4/P5 at 8/16/32.
     strides = (16, 32, 32)
 
-    def __init__(self, arch="dinov3_vitb16", hub_repo="facebookresearch/dinov3", hub_source="github",
-                 weights=None, pretrained=True, layers=None, out_channels=(256, 512, 1024),
+    def __init__(self, arch="dinov2_vitb14", hub_repo=DINOV2_HUB_REPO, hub_source="github",
+                 weights_path=None, pretrained=True, layers=None, out_channels=(256, 512, 1024),
                  vit_input_size=0, freeze_backbone="n", grad_checkpointing=False, amp=False,
-                 cache_dir=None):
+                 cache_dir=None, input_norm="dino", data_mean=0.3089279, data_std=0.25053555408335154):
         super().__init__()
-        if arch not in DINOV3_ARCHS:
-            raise ValueError(f"--arch must be one of {sorted(DINOV3_ARCHS)}, got '{arch}'")
+        self._init_input_norm(input_norm, data_mean, data_std)
+        if arch not in DINOV2_ARCHS:
+            raise ValueError(f"--arch must be one of {sorted(DINOV2_ARCHS)}, got '{arch}'")
 
-        cache_dir = Path(cache_dir) if cache_dir else None
-        if cache_dir is not None:
+        # Persist the pretrained DINOv2 weights (and the hub code) in cache_dir so later
+        # runs/pods reuse them instead of downloading again.
+        cached_weights = None
+        if cache_dir:
+            cache_dir = Path(cache_dir)
             cache_dir.mkdir(parents=True, exist_ok=True)
             if hub_source == "github":
                 torch.hub.set_dir(str(cache_dir / "torch_hub"))
+            cached_weights = cache_dir / f"{arch}_pretrain.pth"
+            if pretrained and not weights_path and cached_weights.is_file():
+                print(f"Using cached DINOv2 weights: {cached_weights}")
+                weights_path = str(cached_weights)
 
-        # Build the architecture only (pretrained=False); weights are resolved below so that
-        # local files, Meta's signed URLs and the /workspace/checkpoints cache all work.
-        print(f"Loading {arch} architecture from torch.hub ({hub_source}: {hub_repo})")
-        self.vit = torch.hub.load(hub_repo, arch, source=hub_source, pretrained=False, trust_repo=True)
-        if pretrained:
-            self._load_pretrained(arch, weights, cache_dir)
-        else:
-            print("[warn] DINOv3 is randomly initialised (--dinov3-pretrained n)")
+        load_hub_weights = pretrained and not weights_path
+        print(f"Loading {arch} from torch.hub ({hub_source}: {hub_repo}), "
+              f"hub pretrained weights: {load_hub_weights}")
+        # skip_validation: torch.hub's fork check only accepts branch/tag heads, so it rejects
+        # a pinned historical commit SHA (even one that exists upstream).
+        self.vit = torch.hub.load(hub_repo, arch, source=hub_source, pretrained=load_hub_weights,
+                                  trust_repo=True,
+                                  **({"skip_validation": True} if hub_source == "github" else {}))
+        if load_hub_weights and cached_weights is not None:
+            try:
+                atomic_save(self.vit.state_dict(), cached_weights)
+                print(f"Saved pretrained DINOv2 weights to {cached_weights}")
+            except OSError as exc:
+                print(f"[warn] could not save DINOv2 weights to {cached_weights}: {exc}")
+        if weights_path:
+            raw = torch.load(weights_path, map_location="cpu")
+            state = _extract_state_dict(raw)
+            missing, unexpected = self.vit.load_state_dict(state, strict=False)
+            missing = [k for k in missing if k != "mask_token"]
+            if missing:
+                raise RuntimeError(f"DINOv2 weights {weights_path} are missing keys: {missing[:10]}...")
+            if unexpected:
+                print(f"[warn] ignored {len(unexpected)} unexpected keys from {weights_path} "
+                      f"(e.g. {unexpected[:5]})")
+            print(f"DINOv2 weights loaded from {weights_path}")
+        if not pretrained and not weights_path:
+            print("[warn] DINOv2 is randomly initialised (--dinov2-pretrained n)")
 
         self.patch_size = int(self.vit.patch_size)
         self.embed_dim = int(self.vit.embed_dim)
@@ -195,7 +229,7 @@ class DINOv3Backbone(nn.Module):
             layers = [depth // 2 - 1, (3 * depth) // 4 - 1, depth - 1]
         layers = [int(i) for i in layers]
         if len(layers) != 3 or sorted(set(layers)) != layers or layers[0] < 0 or layers[-1] >= depth:
-            raise ValueError(f"--dinov3-layers needs 3 strictly increasing block indices in [0, {depth - 1}], "
+            raise ValueError(f"--dinov2-layers needs 3 strictly increasing block indices in [0, {depth - 1}], "
                              f"got {layers}")
         self.layers = layers
         self.vit_input_size = int(vit_input_size or 0)
@@ -215,97 +249,53 @@ class DINOv3Backbone(nn.Module):
         elif grad_checkpointing:
             self._enable_grad_checkpointing()
 
-        print(f"DINOv3: depth={depth}, embed_dim={self.embed_dim}, taps={self.layers}, "
+        print(f"DINOv2: depth={depth}, embed_dim={self.embed_dim}, taps={self.layers}, "
               f"C3/C4/C5 channels={self.out_channels}, vit_input_size="
               f"{self.vit_input_size or 'auto (ceil to multiple of %d)' % self.patch_size}, amp(bf16)={self.amp}")
 
-    # -- weights ------------------------------------------------------------
-    def _load_pretrained(self, arch, weights, cache_dir):
-        """
-        Resolution order:
-          1. --dinov3-weights is a local file          -> load it (and copy it into the cache)
-          2. matching file already in cache_dir         -> load it (no download)
-          3. --dinov3-weights is a URL (Meta signed URL) or the default public URL
-                                                        -> download, then save into cache_dir
-        """
-        source, state = None, None
-        to_cache = None
-        if weights and not _is_url(weights):
-            source = str(weights)
-            state = torch.load(source, map_location="cpu")
-            if cache_dir is not None:
-                to_cache = cache_dir / Path(source).name
-        else:
-            url = weights or f"{DINOV3_DEFAULT_BASE_URL}/{arch}/{arch}_pretrain_lvd1689m.pth"
-            cached = None
-            if cache_dir is not None:
-                exact = cache_dir / _url_filename(url)
-                if exact.is_file():
-                    cached = exact
-                elif not weights:
-                    matches = sorted(cache_dir.glob(f"{arch}_pretrain_lvd1689m*.pth"))
-                    cached = matches[0] if matches else None
-            if cached is not None:
-                source = str(cached)
-                print(f"Using cached DINOv3 weights: {cached}")
-                state = torch.load(source, map_location="cpu")
-            else:
-                source = url.split("?")[0]
-                print(f"Downloading DINOv3 weights from {source}")
-                try:
-                    if cache_dir is not None:
-                        # Download straight into the cache under the original file name (no 2nd copy).
-                        target = cache_dir / _url_filename(url)
-                        tmp = target.with_suffix(target.suffix + ".part")
-                        torch.hub.download_url_to_file(url, str(tmp), progress=True)
-                        os.replace(tmp, target)
-                        print(f"Saved pretrained DINOv3 weights to {target}")
-                        state = torch.load(target, map_location="cpu")
-                    else:
-                        state = torch.hub.load_state_dict_from_url(url, map_location="cpu", progress=True,
-                                                                   file_name=_url_filename(url))
-                except Exception as exc:
-                    raise RuntimeError(
-                        f"Could not download DINOv3 weights for {arch} ({exc}). DINOv3 weights are gated: "
-                        "request access at https://ai.meta.com/resources/models-and-libraries/dinov3-downloads/ "
-                        "and pass the emailed URL (or a downloaded .pth) with --dinov3-weights."
-                    ) from exc
-
-        state = _extract_state_dict(state)
-        missing, unexpected = self.vit.load_state_dict(state, strict=False)
-        missing = [k for k in missing if k != "mask_token" and not k.startswith("rope_embed.")]
-        if missing:
-            raise RuntimeError(f"DINOv3 weights {source} are missing keys: {missing[:10]}...")
-        if unexpected:
-            print(f"[warn] ignored {len(unexpected)} unexpected keys from {source} (e.g. {unexpected[:5]})")
-        print(f"DINOv3 weights loaded from {source}")
-
-        if to_cache is not None and not to_cache.exists():
-            try:
-                atomic_save(self.vit.state_dict(), to_cache)
-                print(f"Saved pretrained DINOv3 weights to {to_cache}")
-            except OSError as exc:
-                print(f"[warn] could not save DINOv3 weights to {to_cache}: {exc}")
-
-    # -- misc -----------------------------------------------------------------
     def _enable_grad_checkpointing(self):
-        # Patch forward in place so state_dict keys stay identical. DINOv3 blocks take (x, rope).
+        # Patch forward in place so state_dict keys stay identical.
         for blk in self.vit.blocks:
             original = blk.forward
 
-            def forward(*inputs, _orig=original, _blk=blk):
+            def forward(x, _orig=original, _blk=blk):
                 if _blk.training and torch.is_grad_enabled():
-                    return checkpoint(_orig, *inputs, use_reentrant=False)
-                return _orig(*inputs)
+                    return checkpoint(_orig, x, use_reentrant=False)
+                return _orig(x)
 
             blk.forward = forward
-        print("Gradient checkpointing enabled on DINOv3 blocks")
+        print("Gradient checkpointing enabled on DINOv2 blocks")
 
     def train(self, mode=True):
         super().train(mode)
         if self.frozen:
             self.vit.eval()
         return self
+
+    def _init_input_norm(self, input_norm, data_mean, data_std):
+        """
+        The shared Mammo-FM data pipeline yields grayscale replicated on 3 channels, min-max scaled to [0, 1],
+        then (x - data_mean) / data_std. With input_norm="dino" the backbone maps that back to [0, 1] and applies
+        DINO's own per-channel ImageNet normalisation, so the ViT sees its pretraining input distribution in
+        training, validation and evaluation alike: x_dino = (x * data_std + data_mean - mean_c) / std_c.
+        input_norm="mammo_fm" feeds the Mammo-FM normalised tensor unchanged (checkpoints trained before this option).
+        The buffers are non-persistent: state_dict keys are unchanged, the mode is stored in the checkpoint dict.
+        """
+        if input_norm not in INPUT_NORMS:
+            raise ValueError(f"input_norm must be one of {INPUT_NORMS}, got {input_norm!r}")
+        self.input_norm = input_norm
+        mean = torch.tensor(IMAGENET_MEAN).view(1, 3, 1, 1)
+        std = torch.tensor(IMAGENET_STD).view(1, 3, 1, 1)
+        self.register_buffer("_norm_scale", float(data_std) / std, persistent=False)
+        self.register_buffer("_norm_shift", (float(data_mean) - mean) / std, persistent=False)
+        print(f"DINOv2 input normalisation: {input_norm}"
+              + (f" (Mammo-FM mean={data_mean}, std={data_std} -> ImageNet mean={IMAGENET_MEAN}, std={IMAGENET_STD})"
+                 if input_norm == "dino" else " (Mammo-FM statistics, as the data pipeline)"))
+
+    def _renormalise(self, x):
+        if self.input_norm == "dino":
+            x = x * self._norm_scale + self._norm_shift
+        return x
 
     def _vit_input(self, x):
         h, w = x.shape[-2:]
@@ -320,7 +310,7 @@ class DINOv3Backbone(nn.Module):
 
     def forward(self, x):
         h, w = x.shape[-2:]
-        vit_in = self._vit_input(x)
+        vit_in = self._vit_input(self._renormalise(x))
         use_amp = self.amp and x.is_cuda
         grad_ctx = torch.no_grad() if self.frozen else nullcontext()
         amp_ctx = torch.autocast(device_type="cuda", dtype=torch.bfloat16) if use_amp else nullcontext()
@@ -334,20 +324,23 @@ class DINOv3Backbone(nn.Module):
         return C5, C3, C4, C5
 
 
-def build_dinov3_retinanet(args, RetinaNet):
-    layers = [int(v) for v in args.dinov3_layers.split(",")] if args.dinov3_layers else None
-    backbone = DINOv3Backbone(
+def build_dinov2_retinanet(args, RetinaNet):
+    layers = [int(v) for v in args.dinov2_layers.split(",")] if args.dinov2_layers else None
+    backbone = DINOv2Backbone(
         arch=args.arch,
-        hub_repo=args.dinov3_hub_dir or "facebookresearch/dinov3",
-        hub_source="local" if args.dinov3_hub_dir else "github",
-        weights=args.dinov3_weights,
-        pretrained=args.dinov3_pretrained == "y",
+        hub_repo=args.dinov2_hub_dir or DINOV2_HUB_REPO,
+        hub_source="local" if args.dinov2_hub_dir else "github",
+        weights_path=args.dinov2_weights,
+        pretrained=args.dinov2_pretrained == "y",
         layers=layers,
         vit_input_size=args.vit_input_size,
         freeze_backbone=args.freeze_backbone,
         grad_checkpointing=args.grad_checkpointing == "y",
         amp=args.amp == "y",
-        cache_dir=args.dinov3_cache_dir or None,
+        cache_dir=args.dinov2_cache_dir or None,
+        input_norm=args.input_norm,
+        data_mean=args.mean,
+        data_std=args.std,
     )
     # Mammo-FM RetinaNet, unchanged (FPN P3-P7, heads, anchors, focal loss, NMS).
     return RetinaNet(
@@ -407,6 +400,12 @@ def do_experiements(args, device, mfm):
     if args.dataset.lower() == 'vindr':
         args.train_folds = args.df[args.df['split'] == "training"].reset_index(drop=True)
         args.valid_folds = args.df[args.df['split'] == "test"].reset_index(drop=True)
+        if "split_role" not in args.df.columns:
+            raise ValueError(
+                f"{csv_path} has no split_role column: its split == \"test\" rows are the real ViNDr test set, "
+                "which would select the checkpoint on test. Build the train/val CSV with "
+                "detection_task/dataset/make_val_split.py and pass --csv-file vindr_detection_v1_trainval.csv.")
+        print("ViNDr: checkpoint selection on the held-out validation studies (split_role == validation)")
     elif args.dataset.lower() == 'embed':
         args.df["anon_dicom_path"] = args.df["anon_dicom_path"].str.replace(
             "/ocean/projects/asc170022p/shared/Projects/breast-imaging/RSNA_Breast_Imaging/Dataset", str(args.data_dir))
@@ -439,7 +438,7 @@ def train_loop(args, device, mfm):
     if len(train_loader) == 0:
         raise ValueError("Train loader is empty (fewer images than --batch-size with drop_last=True).")
 
-    retinanet = build_dinov3_retinanet(args, mfm["RetinaNet"])
+    retinanet = build_dinov2_retinanet(args, mfm["RetinaNet"])
     print(retinanet)
     n_total = sum(p.numel() for p in retinanet.parameters())
     n_train = sum(p.numel() for p in retinanet.parameters() if p.requires_grad)
@@ -464,6 +463,10 @@ def train_loop(args, device, mfm):
     resume_path = last_ckpt_path if args.resume == "auto" else (Path(args.resume) if args.resume else None)
     if resume_path is not None and resume_path.is_file():
         ckpt = torch.load(resume_path, map_location=device)
+        ckpt_norm = ckpt.get('input_norm', 'mammo_fm')  # checkpoints from before --input-norm
+        if ckpt_norm != args.input_norm:
+            raise ValueError(f"{resume_path} was trained with --input-norm {ckpt_norm}, this run uses "
+                             f"{args.input_norm}: use another --checkpoints dir or the same --input-norm")
         retinanet.load_state_dict(ckpt["state_dict"])
         if "optimizer" in ckpt:
             optimizer.load_state_dict(ckpt["optimizer"])
@@ -568,17 +571,18 @@ def train_loop(args, device, mfm):
 
         state_dict = retinanet.state_dict()
         if args.save_all_epochs == "y":
-            atomic_save({'state_dict': state_dict, 'MAP': MAP},
+            atomic_save({'state_dict': state_dict, 'MAP': MAP, 'input_norm': args.input_norm},
                         args.chk_pt_path / f'{ckpt_prefix}_epoch_{epoch_num}.pth')
 
         if best_MAP < MAP:
             best_MAP = MAP
             print(f'Epoch {epoch_num + 1} - Save Best mAP: {best_MAP:.4f} Model')
-            atomic_save({'state_dict': state_dict, 'best_MAP': best_MAP, 'epoch': epoch_num},
+            atomic_save({'state_dict': state_dict, 'best_MAP': best_MAP, 'epoch': epoch_num,
+                         'input_norm': args.input_norm},
                         args.chk_pt_path / f'{ckpt_prefix}_best_auroc.pth')
 
         atomic_save({'state_dict': state_dict, 'optimizer': optimizer.state_dict(), 'epoch': epoch_num,
-                     'MAP': MAP, 'best_MAP': best_MAP}, last_ckpt_path)
+                     'MAP': MAP, 'best_MAP': best_MAP, 'input_norm': args.input_norm}, last_ckpt_path)
         del state_dict
     print(f'[Fold{args.cur_fold}] Best MAP: {best_MAP:.4f}')
 
@@ -588,25 +592,26 @@ def train_loop(args, device, mfm):
 
 
 # ----------------------------------------------------------------------------
-# CLI (same names/defaults as Mammo-FM train_detector.py + DINOv3 options)
+# CLI (same names/defaults as Mammo-FM train_detector.py + DINOv2 options)
 # ----------------------------------------------------------------------------
 def config():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--tensorboard-path', metavar='DIR', default='/workspace/outputs_finetune/tensorboard',
+    parser.add_argument('--tensorboard-path', metavar='DIR', default='/workspace/outputs_finetune_val/tensorboard',
                         help='path to tensorboard logs')
-    parser.add_argument('--checkpoints', metavar='DIR', default='/workspace/outputs_finetune/checkpoints',
+    parser.add_argument('--checkpoints', metavar='DIR', default='/workspace/outputs_finetune_val/checkpoints',
                         help='path to checkpoints')
-    parser.add_argument('--output_path', metavar='DIR', default='/workspace/outputs_finetune/logs',
+    parser.add_argument('--output_path', metavar='DIR', default='/workspace/outputs_finetune_val/logs',
                         help='path to output logs')
     parser.add_argument("--data-dir", default="/workspace/data/vindr_png", type=str, help="Path to data file")
     parser.add_argument("--img-dir", default="images_png", type=str, help="Path to image file")
-    parser.add_argument("--csv-file", default="vindr_detection_v1_folds.csv", type=str, help="data csv file")
+    parser.add_argument("--csv-file", default="vindr_detection_v1_trainval.csv", type=str,
+                        help="data csv file; for ViNDr use the train/val CSV of detection_task/dataset/make_val_split.py")
     parser.add_argument("--dataset", default="ViNDr", type=str, help="Dataset name?")
     parser.add_argument("--data_frac", default=1.0, type=float, help="Fraction of data to be used for training")
     parser.add_argument("--freeze_backbone", default='n', type=str, choices=["y", "n"],
-                        help="Freeze DINOv3? (y/n). Adapter, FPN and heads are always trained")
-    parser.add_argument("--arch", default="dinov3_vitb16", type=str, choices=sorted(DINOV3_ARCHS),
-                        help="DINOv3 variant (torch.hub entrypoint name)")
+                        help="Freeze DINOv2? (y/n). Adapter, FPN and heads are always trained")
+    parser.add_argument("--arch", default="dinov2_vitb14", type=str, choices=sorted(DINOV2_ARCHS),
+                        help="DINOv2 variant (torch.hub entrypoint name)")
     parser.add_argument("--iou-threshold", default=0.5, type=float)
     parser.add_argument("--score-threshold", default=0.05, type=float)
     parser.add_argument("--epochs-warmup", default=0, type=float)
@@ -617,6 +622,9 @@ def config():
     parser.add_argument("--p", default=1.0, type=float)
     parser.add_argument("--mean", default=0.3089279, type=float)
     parser.add_argument("--std", default=0.25053555408335154, type=float)
+    parser.add_argument("--input-norm", default="dino", choices=INPUT_NORMS,
+                        help="dino: the backbone re-normalises the Mammo-FM-normalised images with DINO's own "
+                             "ImageNet mean/std (its pretraining distribution); mammo_fm: feed them unchanged")
     parser.add_argument("--focal-alpha", default=0.6, type=float)
     parser.add_argument("--focal-gamma", default=2.0, type=float)
     parser.add_argument("--num-classes", default=1, type=int)
@@ -637,25 +645,24 @@ def config():
     parser.add_argument("--running-interactive", default='n', type=str)
     parser.add_argument("--concepts", default="Suspicious Calcification", type=str)
 
-    # --- DINOv3 / robustness options (not in Mammo-FM) ---
+    # --- DINOv2 / robustness options (not in Mammo-FM) ---
     parser.add_argument("--mammo-fm-codebase", default=os.environ.get("MAMMO_FM_CODEBASE", DEFAULT_MAMMO_FM_CODEBASE),
                         type=str, help="Path to Mammo-FM/src/codebase (also settable with $MAMMO_FM_CODEBASE)")
-    parser.add_argument("--dinov3-hub-dir", default=None, type=str,
-                        help="Local clone of facebookresearch/dinov3 (torch.hub source='local'); default: GitHub")
-    parser.add_argument("--dinov3-weights", default=None, type=str,
-                        help="DINOv3 backbone weights: local .pth (e.g. dinov3_vitb16_pretrain_lvd1689m-73cec8be.pth) "
-                             "or the signed download URL Meta emails you (quote it in the shell)")
-    parser.add_argument("--dinov3-cache-dir", default="/workspace/checkpoints", type=str,
-                        help="Where the pretrained DINOv3 weights (original file name) and torch.hub code are "
+    parser.add_argument("--dinov2-hub-dir", default=None, type=str,
+                        help="Local clone of facebookresearch/dinov2 (torch.hub source='local'); default: GitHub")
+    parser.add_argument("--dinov2-weights", default=None, type=str,
+                        help="Local DINOv2 backbone .pth (e.g. dinov2_vitb14_pretrain.pth) instead of downloading")
+    parser.add_argument("--dinov2-cache-dir", default="/workspace/checkpoints", type=str,
+                        help="Where the pretrained DINOv2 weights (<arch>_pretrain.pth) and torch.hub code are "
                              "saved and reused on later runs. '' = default torch.hub cache")
-    parser.add_argument("--dinov3-pretrained", default="y", type=str, choices=["y", "n"],
+    parser.add_argument("--dinov2-pretrained", default="y", type=str, choices=["y", "n"],
                         help="n = random init (ablation)")
-    parser.add_argument("--dinov3-layers", default=None, type=str,
+    parser.add_argument("--dinov2-layers", default=None, type=str,
                         help="3 comma-separated block indices for C3,C4,C5 (default: 50%%,75%%,100%% depth)")
     parser.add_argument("--vit-input-size", default=0, type=int,
-                        help="Side fed to the ViT (multiple of 16). 0 = ceil(--resize/16)*16 (512 for 512)")
+                        help="Side fed to the ViT (multiple of 14). 0 = ceil(--resize/14)*14 (518 for 512)")
     parser.add_argument("--backbone-lr", default=None, type=float,
-                        help="Optional separate lr for DINOv3 weights (default: same as --lr, like Mammo-FM)")
+                        help="Optional separate lr for DINOv2 weights (default: same as --lr, like Mammo-FM)")
     parser.add_argument("--amp", default="n", type=str, choices=["y", "n"],
                         help="bf16 autocast for the ViT only (FPN/heads/focal loss stay fp32)")
     parser.add_argument("--grad-checkpointing", default="n", type=str, choices=["y", "n"],
@@ -678,10 +685,10 @@ def validate_args(args):
         raise ValueError("--model-type must be Concept-Detector for detection")
     if not 0 < args.data_frac <= 1.0:
         raise ValueError("--data_frac must be in (0, 1]")
-    if args.dinov3_weights and not _is_url(args.dinov3_weights) and not Path(args.dinov3_weights).is_file():
-        raise FileNotFoundError(f"--dinov3-weights not found: {args.dinov3_weights}")
-    if args.dinov3_hub_dir and not Path(args.dinov3_hub_dir, "hubconf.py").is_file():
-        raise FileNotFoundError(f"--dinov3-hub-dir has no hubconf.py: {args.dinov3_hub_dir}")
+    if args.dinov2_weights and not Path(args.dinov2_weights).is_file():
+        raise FileNotFoundError(f"--dinov2-weights not found: {args.dinov2_weights}")
+    if args.dinov2_hub_dir and not Path(args.dinov2_hub_dir, "hubconf.py").is_file():
+        raise FileNotFoundError(f"--dinov2-hub-dir has no hubconf.py: {args.dinov2_hub_dir}")
 
 
 def main(args):

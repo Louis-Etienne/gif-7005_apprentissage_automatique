@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
-# Evaluate every trained detector in /workspace/outputs_finetune (best-mAP checkpoint of each run).
-#
-# Each run folder /workspace/outputs_finetune/<model>_<task> is evaluated into /workspace/eval/metrics_finetune/<model>_<task>.
-# The pod, --arch and --concepts are read from the folder and checkpoint names, so new runs are
-# picked up automatically. A failing run is logged and skipped; a summary is printed at the end and
-# every metrics_finetune/<run>/metrics.json is merged into metrics_finetune/all_metrics.json (model x task mAP table + per-run details).
+# Evaluate on the ViNDr test split the best checkpoint of every run of launch_training_finetune.sh.
+# Each run folder /workspace/outputs_finetune_val/<model>_<task> is evaluated into
+# /workspace/eval/metrics_finetune_val/<model>_<task>. The evaluator, --arch and --concepts are read from the folder
+# and checkpoint names. A failing run is logged and skipped; a summary is printed at the end and every
+# <run>/metrics.json is merged into all_metrics.json (model x task mAP table + per-run details).
 #
 # Usage:
-#   bash launch_eval_all.sh                  # every run
-#   bash launch_eval_all.sh dinov3 mass      # only runs whose folder name contains all the filters
-#   SKIP_EXISTING=1 bash launch_eval_all.sh  # skip runs that already have metrics_finetune/<run>/metrics.json
+#   bash launch_eval_finetune.sh                  # every run
+#   bash launch_eval_finetune.sh dinov3 mass      # only runs whose folder name contains all the filters
+#   SKIP_EXISTING=1 bash launch_eval_finetune.sh  # skip runs that already have <run>/metrics.json
 set -uo pipefail
 
-PODS_DIR=/workspace/gif-7005_apprentissage_automatique/pods
-OUTPUTS_DIR=${OUTPUTS_DIR:-/workspace/outputs_finetune}
-EVAL_DIR=${EVAL_DIR:-/workspace/eval/metrics_finetune}
+TASK_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+REGIME=finetune
+
+OUTPUTS_DIR=${OUTPUTS_DIR:-/workspace/outputs_${REGIME}_val}
+EVAL_DIR=${EVAL_DIR:-/workspace/eval/metrics_${REGIME}_val}
 LOG_DIR=${LOG_DIR:-$EVAL_DIR/logs}
 MAMMO_FM_CODEBASE=/workspace/Mammo-FM/src/codebase
 DINOV3_PYTHON=/workspace/conda/dinov3/bin/python
@@ -65,22 +66,22 @@ for run_dir in "$OUTPUTS_DIR"/*/; do
   case "$run" in
     dinov3_*)
       python_bin=$DINOV3_PYTHON
-      cmd=("$PODS_DIR/dinov3_pod/evaluate_detector.py" --mammo-fm-codebase "$MAMMO_FM_CODEBASE"
+      cmd=("$TASK_DIR/dinov3/evaluate_detector.py" --mammo-fm-codebase "$MAMMO_FM_CODEBASE"
            --arch "$arch" --dinov3-cache-dir /workspace/checkpoints)
       ;;
     dinov2_*)
       python_bin=$MAMMO_FM_PYTHON
-      cmd=("$PODS_DIR/dinov2_pod/evaluate_detector.py" --mammo-fm-codebase "$MAMMO_FM_CODEBASE"
+      cmd=("$TASK_DIR/dinov2/evaluate_detector.py" --mammo-fm-codebase "$MAMMO_FM_CODEBASE"
            --arch "$arch" --dinov2-cache-dir /workspace/checkpoints)
       ;;
     mammo_fm_*)
       python_bin=$MAMMO_FM_PYTHON
-      cmd=("$PODS_DIR/mammo_fm_pod/evaluate_detector.py" --arch "$arch" --freeze-backbone n
+      cmd=("$TASK_DIR/mammo_fm/evaluate_detector.py" --arch "$arch" --freeze-backbone n
            --clip-chk-pt-path /workspace/checkpoints/Mammo-FM_BatmanlabTrained_CLIP.tar)
       ;;
     mammo_clip_*)
       python_bin=$MAMMO_FM_PYTHON
-      cmd=("$PODS_DIR/mammo_fm_pod/evaluate_detector.py" --arch "$arch" --freeze-backbone n
+      cmd=("$TASK_DIR/mammo_fm/evaluate_detector.py" --arch "$arch" --freeze-backbone n
            --clip-chk-pt-path /workspace/checkpoints/b5-model-best-epoch-7.tar)
       ;;
     *)
@@ -109,12 +110,12 @@ for run_dir in "$OUTPUTS_DIR"/*/; do
 done
 
 echo
-echo "===================== Summary ====================="
+echo "===================== Summary ($REGIME) ====================="
 echo "Succeeded (${#succeeded[@]}):"; printf '  %s\n' "${succeeded[@]}"
 echo "Failed (${#failed[@]}):";       printf '  %s\n' "${failed[@]}"
 echo "Skipped (${#skipped[@]}):";     printf '  %s\n' "${skipped[@]}"
 
-# Joint metrics over every metrics_finetune/<model>_<task>/metrics.json (also the runs not re-evaluated this time).
+# Joint metrics over every $EVAL_DIR/<model>_<task>/metrics.json (also the runs not re-evaluated this time).
 "$DINOV3_PYTHON" - "$EVAL_DIR" <<'EOF'
 import json
 import sys

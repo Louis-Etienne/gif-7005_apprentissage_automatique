@@ -2,7 +2,7 @@
 """
 Evaluate a DINOv2 + RetinaNet concept detector checkpoint written by train_detector.py.
 
-Counterpart of pods/mammo_fm_pod/evaluate_detector.py: same ViNDr test split and preprocessing,
+Counterpart of detection_task/mammo_fm/evaluate_detector.py: same ViNDr test split and preprocessing,
 same Mammo-FM evaluation (Detectors.experiments.evaluate, VOC-style AP), a metrics.json and PNG
 examples (ground truth in green, predictions in red) in --visualization-dir.
 
@@ -28,13 +28,21 @@ from train_detector import (DEFAULT_MAMMO_FM_CODEBASE, DINOV2_ARCHS, NullLogger,
 
 def load_model(args, device, RetinaNet):
     print(f"Initializing {args.arch} detector...")
+    checkpoint = torch.load(args.chk_pt_path, map_location=device)
+    # Input normalisation the detector was trained with: stored in the checkpoint since --input-norm exists,
+    # older checkpoints were all trained on the Mammo-FM-normalised tensor.
+    input_norm = args.input_norm
+    if input_norm == "auto":
+        input_norm = checkpoint.get("input_norm", "mammo_fm") if isinstance(checkpoint, dict) else "mammo_fm"
+    print(f"Input normalisation: {input_norm}")
+    args.input_norm_used = input_norm
+
     # Training-only settings: they do not change the architecture or inference.
-    build_args = argparse.Namespace(**vars(args), dinov2_weights=None, dinov2_pretrained="n",
-                                    freeze_backbone="n", grad_checkpointing="n",
+    build_args = argparse.Namespace(**{**vars(args), "input_norm": input_norm}, dinov2_weights=None,
+                                    dinov2_pretrained="n", freeze_backbone="n", grad_checkpointing="n",
                                     focal_alpha=0.25, focal_gamma=2.0)
     model = build_dinov2_retinanet(build_args, RetinaNet)
 
-    checkpoint = torch.load(args.chk_pt_path, map_location=device)
     state_dict = checkpoint.get("state_dict", checkpoint)
     state_dict = {k.replace("module.", "", 1) if k.startswith("module.") else k: v
                   for k, v in state_dict.items()}
@@ -59,10 +67,13 @@ def get_validation_dataset(args, get_dataset):
         raise FileNotFoundError(f"CSV not found: {csv_path}")
     print(f"Loading CSV: {csv_path}")
     args.df = pd.read_csv(csv_path).fillna(0)
+    if "split_role" in args.df.columns:
+        raise ValueError(f"{csv_path} is the train/val CSV (its split == \"test\" rows are validation studies); "
+                         "evaluate on the original vindr_detection_v1_folds.csv test split.")
 
     if args.dataset.lower() != "vindr":
         raise ValueError(f"Only ViNDr is supported, got {args.dataset}")
-    # Same split as train_detector.py, whose validation set is the ViNDr test split.
+    # Real ViNDr test split; train_detector.py selected the checkpoint on held-out training studies (make_val_split.py).
     args.df = args.df.head(2254)
     args.train_folds = args.df[args.df["split"] == "training"].reset_index(drop=True)
     args.valid_folds = args.df[args.df["split"] == "test"].reset_index(drop=True)
@@ -162,6 +173,7 @@ def evaluate_checkpoint(args):
         "iou_threshold": args.iou_threshold,
         "score_threshold": args.score_threshold,
         "mean_ap": float(mean_ap),
+        "input_norm": args.input_norm_used,
         "average_precisions": {
             args.concepts[label]: {"AP": float(ap), "annotations": int(num_annotations)}
             for label, (ap, num_annotations) in average_precisions.items()
@@ -221,6 +233,8 @@ def config():
     # Normalization: same as train_detector.py defaults
     parser.add_argument("--mean", default=0.3089279, type=float)
     parser.add_argument("--std", default=0.25053555408335154, type=float)
+    parser.add_argument("--input-norm", default="auto", choices=("auto", "dino", "mammo_fm"),
+                        help="auto: the one stored in the checkpoint (mammo_fm for checkpoints without it)")
 
     # Dataloader
     parser.add_argument("--batch-size", default=7, type=int)

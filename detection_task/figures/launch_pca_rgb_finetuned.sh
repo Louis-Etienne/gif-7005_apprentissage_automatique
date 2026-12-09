@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PCA-RGB figure of the fine-tuned detector backbones: a single figure with rows grouped by concept,
 # each row using the backbones fine-tuned on that concept (best-mAP checkpoint in
-# /workspace/outputs_finetune/<model>_<task>), the PCA being fitted per checkpoint. Rows of a concept a model
+# /workspace/outputs_finetune_val/<model>_<task>), the PCA being fitted per checkpoint. Rows of a concept a model
 # has no checkpoint for are left black; models without any checkpoint are left out.
 #
 # Usage: bash launch_pca_rgb_finetuned.sh [OUTPUT_DIR]   (default /workspace/eval/pca_rgb_finetuned)
@@ -9,7 +9,7 @@
 set -euo pipefail
 
 OUTPUT_DIR=${1:-/workspace/eval/pca_rgb_finetuned}
-OUTPUTS_DIR=/workspace/outputs_finetune
+OUTPUTS_DIR=/workspace/outputs_finetune_val
 MODELS=(mammo_fm mammo_clip dinov2_small dinov2_base dinov3_small dinov3_base)
 TASKS=(mass suspicious_calcification focal_asymmetry)
 declare -A CONCEPTS=(
@@ -42,7 +42,7 @@ concepts=()
 for task in "${TASKS[@]}"; do concepts+=("${CONCEPTS[$task]}"); done
 
 echo "=== ${models[*]}"
-python -u /workspace/gif-7005_apprentissage_automatique/pods/figures/make_pca_rgb_figure.py \
+python -u "$(dirname "${BASH_SOURCE[0]}")/make_pca_rgb_figure.py" \
   --mammo-fm-codebase /workspace/Mammo-FM/src/codebase \
   --concepts "${concepts[@]}" --num-images 2 --grid 48 28 \
   --models "${models[@]}" \
