@@ -58,7 +58,7 @@ def load_model(args, device):
     return model
 
 
-def get_validation_dataset(args):
+def get_test_dataset(args):
 
     args.data_dir = Path(args.data_dir)
 
@@ -84,6 +84,10 @@ def get_validation_dataset(args):
             .reset_index(drop=True)
         )
 
+        # Evaluation set = the real ViNDr test split. (Mammo-FM's get_dataset reads it from args.valid_folds; the
+
+        # validation set used to pick the checkpoint lives only in the training CSV vindr_detection_v1_trainval.csv.)
+
         args.valid_folds = (
             args.df[args.df["split"] == "test"]
             .reset_index(drop=True)
@@ -107,8 +111,8 @@ def get_validation_dataset(args):
         train=False
     )
 
-    print(f"Validation images: {len(valid_dataset)}")
-    print(f"Validation batches: {len(valid_loader)}")
+    print(f"Test images (ViNDr test split): {len(valid_dataset)}")
+    print(f"Test batches: {len(valid_loader)}")
 
     return valid_dataset
 
@@ -184,7 +188,7 @@ def save_prediction_examples(
             boxes = boxes.detach().cpu().numpy()
 
             valid_indices = np.where(
-                scores > args.score_threshold
+                scores > args.vis_score_threshold
             )[0]
 
             valid_indices = valid_indices[
@@ -246,7 +250,7 @@ def evaluate_checkpoint(args):
     output_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. Dataset
-    valid_dataset = get_validation_dataset(args)
+    valid_dataset = get_test_dataset(args)
 
     # 2. Model
     model = load_model(args, device)
@@ -402,7 +406,10 @@ if __name__ == "__main__":
 
     # Evaluation
     parser.add_argument("--iou-threshold", type=float, default=0.5)
-    parser.add_argument("--score-threshold", type=float, default=0.2)
+    parser.add_argument("--score-threshold", type=float, default=0.05,
+                        help="Detections kept for AP (0.05 as in Mammo-FM; a higher value truncates the PR curve)")
+    parser.add_argument("--vis-score-threshold", type=float, default=0.2,
+                        help="Detections drawn on the example PNGs only, not used for AP")
     parser.add_argument("--max-detections", type=int, default=100)
 
     # Visualization

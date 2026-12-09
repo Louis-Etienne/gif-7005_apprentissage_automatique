@@ -30,7 +30,7 @@ COMMON_ARGS=(
   --batch-size 7
   --num-workers 4
   --iou-threshold 0.5
-  --score-threshold 0.2
+  --score-threshold 0.05
   --max-detections 100
   --num-examples 30
 )

@@ -60,7 +60,7 @@ def load_model(args, device, RetinaNet):
     return model, checkpoint
 
 
-def get_validation_dataset(args, get_dataset):
+def get_test_dataset(args, get_dataset):
     args.data_dir = Path(args.data_dir)
     csv_path = args.data_dir / args.csv_file
     if not csv_path.is_file():
@@ -76,6 +76,8 @@ def get_validation_dataset(args, get_dataset):
     # Real ViNDr test split; train_detector.py selected the checkpoint on held-out training studies (make_val_split.py).
     args.df = args.df.head(2254)
     args.train_folds = args.df[args.df["split"] == "training"].reset_index(drop=True)
+    # Evaluation set = the real ViNDr test split. (Mammo-FM's get_dataset reads it from args.valid_folds; the
+    # validation set used to pick the checkpoint lives only in the training CSV vindr_detection_v1_trainval.csv.)
     args.valid_folds = args.df[args.df["split"] == "test"].reset_index(drop=True)
 
     # Required by Mammo-FM dataset utilities.
@@ -86,8 +88,8 @@ def get_validation_dataset(args, get_dataset):
     args.sigma = 15
 
     valid_loader, valid_dataset = get_dataset(args, train=False)
-    print(f"Validation images: {len(valid_dataset)}")
-    print(f"Validation batches: {len(valid_loader)}")
+    print(f"Test images (ViNDr test split): {len(valid_dataset)}")
+    print(f"Test batches: {len(valid_loader)}")
     return valid_dataset
 
 
@@ -118,7 +120,7 @@ def save_prediction_examples(model, dataset, args, device):
             labels = labels.detach().cpu().numpy()
             boxes = boxes.detach().cpu().numpy()
 
-            valid_indices = np.where(scores > args.score_threshold)[0]
+            valid_indices = np.where(scores > args.vis_score_threshold)[0]
             valid_indices = valid_indices[np.argsort(-scores[valid_indices])][:args.max_detections]
             for idx in valid_indices:
                 x1, y1, x2, y2 = boxes[idx]
@@ -147,7 +149,7 @@ def evaluate_checkpoint(args):
     output_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. Dataset
-    valid_dataset = get_validation_dataset(args, mfm["get_dataset"])
+    valid_dataset = get_test_dataset(args, mfm["get_dataset"])
 
     # 2. Model
     model, checkpoint = load_model(args, device, mfm["RetinaNet"])
@@ -242,7 +244,10 @@ def config():
 
     # Evaluation
     parser.add_argument("--iou-threshold", default=0.5, type=float)
-    parser.add_argument("--score-threshold", default=0.2, type=float)
+    parser.add_argument("--score-threshold", default=0.05, type=float,
+                        help="Detections kept for AP (0.05 as in Mammo-FM; a higher value truncates the PR curve)")
+    parser.add_argument("--vis-score-threshold", default=0.2, type=float,
+                        help="Detections drawn on the example PNGs only, not used for AP")
     parser.add_argument("--max-detections", default=100, type=int)
 
     # Visualization

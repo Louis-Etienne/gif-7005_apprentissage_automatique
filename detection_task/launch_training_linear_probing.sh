@@ -50,7 +50,7 @@ COMMON_ARGS=(
   --running-interactive n
   --focal-alpha 0.25
   --focal-gamma 2.0
-  --score-threshold 0.2
+  --score-threshold 0.05
 )
 
 # Keep only *_best_auroc.pth and the last-epoch checkpoint of a finished run (also drops *_last.pth).
