@@ -59,8 +59,10 @@ def main():
     args = parser.parse_args()
 
     data_dir = Path(args.data_dir)
-    df = pd.read_csv(data_dir / args.csv_file).head(N_ROWS)
-    for col in ("study_id", "split", "finding_categories"):
+    df = pd.read_csv(data_dir / args.csv_file, low_memory=False).head(N_ROWS)
+    # vindr_detection_v1_folds.csv names ViNDr's study_id "patient_id" (same values as finding_annotations.csv).
+    sid = "study_id" if "study_id" in df.columns else "patient_id"
+    for col in (sid, "split", "finding_categories"):
         if col not in df.columns:
             raise KeyError(f"Column {col!r} missing from {data_dir / args.csv_file}")
 
@@ -72,7 +74,7 @@ def main():
     # Stratum of a study = its rarest target finding (rarity measured on the training rows), "none" otherwise.
     train_counts = count_annotations(train)
     rarity = sorted(CONCEPTS, key=lambda c: train_counts[c])
-    study_findings = train.groupby("study_id")["finding_categories"].apply(
+    study_findings = train.groupby(sid)["finding_categories"].apply(
         lambda s: set().union(*map(set, s.map(parse_findings))))
     strata = study_findings.map(lambda f: next((c for c in rarity if c in f), "none"))
 
@@ -85,13 +87,13 @@ def main():
         val_studies.update(ids[:n_val].tolist())
 
     out = train.copy()
-    is_val = out["study_id"].isin(val_studies)
+    is_val = out[sid].isin(val_studies)
     out["split_role"] = np.where(is_val, "validation", "training")
     out["split"] = np.where(is_val, "test", "training")  # trainers read split == "test" as their validation set
 
     # Sanity checks: no study on both sides, no real test row left.
-    assert not set(out.loc[is_val, "study_id"]) & set(out.loc[~is_val, "study_id"])
-    assert set(out["study_id"]).isdisjoint(set(df.loc[df["split"] == "test", "study_id"]))
+    assert not set(out.loc[is_val, sid]) & set(out.loc[~is_val, sid])
+    assert set(out[sid]).isdisjoint(set(df.loc[df["split"] == "test", sid]))
 
     out_path = data_dir / args.output_csv
     out.to_csv(out_path, index=False)
@@ -102,7 +104,7 @@ def main():
     for role, part in [("training", out[~is_val]), ("validation", out[is_val]),
                        ("test (eval)", df[df["split"] == "test"])]:
         counts = count_annotations(part)
-        print(f"{role:<12}{part['study_id'].nunique():>9}{len(part):>7}" + "".join(f"{counts[c]:>27}" for c in CONCEPTS))
+        print(f"{role:<12}{part[sid].nunique():>9}{len(part):>7}" + "".join(f"{counts[c]:>27}" for c in CONCEPTS))
 
 
 if __name__ == "__main__":
