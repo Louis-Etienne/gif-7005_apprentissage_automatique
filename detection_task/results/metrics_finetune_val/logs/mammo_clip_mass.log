@@ -1,0 +1,62 @@
+/workspace/conda/mammo_fm/lib/python3.9/site-packages/albumentations/__init__.py:24: UserWarning: A new version of Albumentations is available: '2.0.8' (you have '2.0.0'). Upgrade using: pip install -U albumentations. To disable automatic update checks, set the environment variable NO_ALBUMENTATIONS_UPDATE to 1.
+  check_for_updates()
+Device: cuda
+Loading CSV: /workspace/data/vindr_png/vindr_detection_v1_folds.csv
+Test images (ViNDr test split): 219
+Test batches: 32
+Initializing Mammo-FM detector...
+efficientnet-b5
+GlobalParams(batch_norm_momentum=0.99, batch_norm_epsilon=0.001, dropout_rate=0.4, num_classes=1, width_coefficient=1.6, depth_coefficient=2.2, depth_divisor=8, min_depth=None, drop_connect_rate=0.2, image_size=456)
+clip weights are loaded
+Freezing the backbone of the image encode: n
+Loaded pretrained weights for efficientnet-b5
+Checkpoint loaded successfully.
+best_MAP: 0.6437
+
+Starting detection evaluation...
+1/2192/2193/2194/2195/2196/2197/2198/2199/21910/21911/21912/21913/21914/21915/21916/21917/21918/21919/21920/21921/21922/21923/21924/21925/21926/21927/21928/21929/21930/21931/21932/21933/21934/21935/21936/21937/21938/21939/21940/21941/21942/21943/21944/21945/21946/21947/21948/21949/21950/21951/21952/21953/21954/21955/21956/21957/21958/21959/21960/21961/21962/21963/21964/21965/21966/21967/21968/21969/21970/21971/21972/21973/21974/21975/21976/21977/21978/21979/21980/21981/21982/21983/21984/21985/21986/21987/21988/21989/21990/21991/21992/21993/21994/21995/21996/21997/21998/21999/219100/219101/219102/219103/219104/219105/219106/219107/219108/219109/219110/219111/219112/219113/219114/219115/219116/219117/219118/219119/219120/219121/219122/219123/219124/219125/219126/219127/219128/219129/219130/219131/219132/219133/219134/219135/219136/219137/219138/219139/219140/219141/219142/219143/219144/219145/219146/219147/219148/219149/219150/219151/219152/219153/219154/219155/219156/219157/219158/219159/219160/219161/219162/219163/219164/219165/219166/219167/219168/219169/219170/219171/219172/219173/219174/219175/219176/219177/219178/219179/219180/219181/219182/219183/219184/219185/219186/219187/219188/219189/219190/219191/219192/219193/219194/219195/219196/219197/219198/219199/219200/219201/219202/219203/219204/219205/219206/219207/219208/219209/219210/219211/219212/219213/219214/219215/219216/219217/219218/219219/2191/2192/2193/2194/2195/2196/2197/2198/2199/21910/21911/21912/21913/21914/21915/21916/21917/21918/21919/21920/21921/21922/21923/21924/21925/21926/21927/21928/21929/21930/21931/21932/21933/21934/21935/21936/21937/21938/21939/21940/21941/21942/21943/21944/21945/21946/21947/21948/21949/21950/21951/21952/21953/21954/21955/21956/21957/21958/21959/21960/21961/21962/21963/21964/21965/21966/21967/21968/21969/21970/21971/21972/21973/21974/21975/21976/21977/21978/21979/21980/21981/21982/21983/21984/21985/21986/21987/21988/21989/21990/21991/21992/21993/21994/21995/21996/21997/21998/21999/219100/219101/219102/219103/219104/219105/219106/219107/219108/219109/219110/219111/219112/219113/219114/219115/219116/219117/219118/219119/219120/219121/219122/219123/219124/219125/219126/219127/219128/219129/219130/219131/219132/219133/219134/219135/219136/219137/219138/219139/219140/219141/219142/219143/219144/219145/219146/219147/219148/219149/219150/219151/219152/219153/219154/219155/219156/219157/219158/219159/219160/219161/219162/219163/219164/219165/219166/219167/219168/219169/219170/219171/219172/219173/219174/219175/219176/219177/219178/219179/219180/219181/219182/219183/219184/219185/219186/219187/219188/219189/219190/219191/219192/219193/219194/219195/219196/219197/219198/219199/219200/219201/219202/219203/219204/219205/219206/219207/219208/219209/219210/219211/219212/219213/219214/219215/219216/219217/219218/219219/219
+mAP:
+Mass: 0.5552711228342895
+Metrics saved to: /workspace/eval/metrics_finetune_val/mammo_clip_mass/metrics.json
+
+============================================================
+             MAMMO-FM EVALUATION
+============================================================
+Mass                          AP: 0.5553 Annotations: 237
+------------------------------------------------------------
+mAP@0.5: 0.5553
+============================================================
+
+Saving PNG examples to: /workspace/eval/metrics_finetune_val/mammo_clip_mass
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00000_5683854eafabc34f6d854000d2ac6c2d_2f944efb1cb9579442df2d7fe6a579b7_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00001_5683854eafabc34f6d854000d2ac6c2d_7385e8cf7b29764525c81de4aa1aebe4_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00002_917a4de3b1f921f1c9fa98b7a61d749d_4dd8faf113a9421e03a6e2bcd4238da2_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00003_917a4de3b1f921f1c9fa98b7a61d749d_19056b152c5d2ed98f66de006fa45a6c_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00004_31fa226bc9f87e0a2cb2de6dddbc2270_625aa350502a7038cfe5f9ca5f1a65f4_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00005_540ab71b28752c3e279be9bad638df79_f2d214b69a7661d43e755f8921706206_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00006_540ab71b28752c3e279be9bad638df79_0adb22b2b24d61c511acbe028648532e_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00007_ae38a60e17f0f0c0f48db63680d0f619_df23dd36fa532db5c49f27bbac7e6eaa_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00008_775b952222e22629c94c0fa606118ab6_ea46f4834d92e77afe1da27757b0678b_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00009_775b952222e22629c94c0fa606118ab6_ff476c753265aa0baa6685c58d5ef05a_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00010_8e30fe5fbe424206c9f57ce26f80f6c2_425f59f5c6461ba1bcda816bc0bfccb7_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00011_8e30fe5fbe424206c9f57ce26f80f6c2_89b80e3d06d1a3a91859fcf7f200b44d_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00012_d51872cb860414480dbedb3733e70724_e507bee7c9fba777c89f4f1a96887f78_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00013_d51872cb860414480dbedb3733e70724_73dcab1172639ae173f533e072daf2a4_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00014_100d1197bd368737356f1da7fc270ae4_6b1dd04208019290c84add37e109fa79_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00015_100d1197bd368737356f1da7fc270ae4_c115b4d359e1163d6a143455a5139201_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00016_e22442ff5a7632d5fc91d2715319b448_467ef88ae1ce2bf8a5f28c36c20bd9d0_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00017_e22442ff5a7632d5fc91d2715319b448_d360a682c40590bb09f819d127e0a11a_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00018_658602d790b802fb079fe5d2eba494dd_aa02e8c5422114d20da11c573d0ee8ee_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00019_658602d790b802fb079fe5d2eba494dd_32778aee1d68f09b110dcca3ea5a549e_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00020_c58988888abc33489a6c845a77d7793e_5a0f9fe0f6055009b1811ef4e4926c92_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00021_c58988888abc33489a6c845a77d7793e_4838c9ff9e5a1c0fcfbce86d1dd85384_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00022_2cae5c9d4a922766fd01dd69a004ea5c_ad362576326ffb1cd0bcebf515a2b7c5_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00023_2cae5c9d4a922766fd01dd69a004ea5c_d75092349d2b99d2cc62f5f5a61cd164_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00024_d540a38fcac9ff0136535fb45fa45dda_f9918b3feb92e1f38a0c86a6a28c14a0_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00025_d540a38fcac9ff0136535fb45fa45dda_da165bf60a8e8739a597d51b47eed60c_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00026_268bbbd1932753cedf8846fe716c669b_0734a9dc7d6d89e8c91458545afeef9d_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00027_0910d9262da2398810b2f2bc32b77088_eff50bb27749afa48947f9fcce83c929_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00028_0910d9262da2398810b2f2bc32b77088_c1bbd7498883deb078c151ee8ef2e3e2_png.png
+Saved: /workspace/eval/metrics_finetune_val/mammo_clip_mass/00029_e9be27a62325bea2255d3327274567cc_20e22b55458ddc1002871f0b10bc0c91_png.png
+
+Saved 30 visualization examples.

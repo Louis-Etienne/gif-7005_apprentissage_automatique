@@ -1,0 +1,65 @@
+[transformers] Disabling PyTorch because PyTorch >= 2.6 is required but found 2.5.1+cu121
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+Device: cuda
+Loading CSV: /workspace/data/vindr_png/vindr_detection_v1_folds.csv
+Test images (ViNDr test split): 52
+Test batches: 8
+Initializing dinov3_vitb16 detector...
+Input normalisation: dino
+DINOv3 input normalisation: dino (Mammo-FM mean=0.3089279, std=0.25053555408335154 -> ImageNet mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225))
+Loading dinov3_vitb16 architecture from torch.hub (github: facebookresearch/dinov3)
+Using cache found in /workspace/checkpoints/torch_hub/facebookresearch_dinov3_main
+[warn] DINOv3 is randomly initialised (--dinov3-pretrained n)
+Freezing the backbone of the image encode: n
+DINOv3: depth=12, embed_dim=768, taps=[5, 8, 11], C3/C4/C5 channels=(256, 512, 1024), vit_input_size=auto (ceil to multiple of 16), amp(bf16)=False
+Checkpoint loaded successfully: /workspace/outputs_finetune_val/dinov3_base_focal_asymmetry/checkpoints/ViNDr/Concept-Detector/dinov3_vitb16/lr_5e-05_epochs_120_concepts_Focal Asymmetry_alpha_0.25_gamma_2.0_score_th_0.05_data_frac_1.0_freeze_backbone_n/dinov3_vitb16_seed_10_fold_0_best_auroc.pth
+epoch: 39
+best_MAP: 0.4048
+
+Starting detection evaluation...
+1/522/523/524/525/526/527/528/529/5210/5211/5212/5213/5214/5215/5216/5217/5218/5219/5220/5221/5222/5223/5224/5225/5226/5227/5228/5229/5230/5231/5232/5233/5234/5235/5236/5237/5238/5239/5240/5241/5242/5243/5244/5245/5246/5247/5248/5249/5250/5251/5252/521/522/523/524/525/526/527/528/529/5210/5211/5212/5213/5214/5215/5216/5217/5218/5219/5220/5221/5222/5223/5224/5225/5226/5227/5228/5229/5230/5231/5232/5233/5234/5235/5236/5237/5238/5239/5240/5241/5242/5243/5244/5245/5246/5247/5248/5249/5250/5251/5252/52
+mAP:
+Focal Asymmetry: 0.3994619653411249
+Metrics saved to: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/metrics.json
+
+============================================================
+                  DINOV3_VITB16 EVALUATION                  
+============================================================
+Focal Asymmetry               AP: 0.3995 Annotations: 53
+------------------------------------------------------------
+mAP@0.5: 0.3995
+============================================================
+
+Saving PNG examples to: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00000_e49d8e95ce75cfec372ac63495490225_019b9f6365fa641db040b5b643fadc42_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00001_e49d8e95ce75cfec372ac63495490225_c7c60c6a527a217dd3f4f508a6305556_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00002_90bdb495b39d53271b2ccf97cde90bac_1c1d29264b338e71d94bf33db3a2849f_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00003_90bdb495b39d53271b2ccf97cde90bac_15a47ab4144332ccee35214af3cd030a_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00004_73ddabe812dadcc6ece2c48a246f72f5_27a35305fa91c508fdb8dc2a7e7978ee_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00005_73ddabe812dadcc6ece2c48a246f72f5_e8dfd88e396c4cc90611cd8b6a2278ac_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00006_1e23350a1da64abd78dc27a56f966186_1f7810314e30e081e2d81ddb34019cc4_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00007_1e23350a1da64abd78dc27a56f966186_42670b1f3b20518b71e9ae297859ccf1_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00008_751ef8517c9221362d71e6326f622904_8f7ffe31b78dbfe056bb3c6be5a844db_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00009_751ef8517c9221362d71e6326f622904_195406593e99254943c994d82e22710a_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00010_7e2b960ea67fee7c4e487c331179b47e_198b5967aaa577ad4089badb22689972_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00011_7e2b960ea67fee7c4e487c331179b47e_e2aac118bc937b21a9be2c705b6cbab9_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00012_840a2797a18347d1917cfa2872be1460_a43ee63a12b208e10ccc92eaaf330ab9_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00013_840a2797a18347d1917cfa2872be1460_aef03916de63955e9491414ef63c7b9e_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00014_d9d54d68fc1c66ad5ee8481bafcd55da_72423f5fe30fe6377c15d1331761d594_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00015_d9d54d68fc1c66ad5ee8481bafcd55da_2f51ad43272ff8e8d2070cd4f3763c48_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00016_115666dcca5a3ecb52368efc61da2578_e9136e59d32433a6803d72c8c97fe513_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00017_115666dcca5a3ecb52368efc61da2578_162908641d0d783855f67d93c64ec900_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00018_dec442c750151a175272b8ef0007cf09_63a6fea3ac77af3f8e332371745ccd65_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00019_dec442c750151a175272b8ef0007cf09_675d744240f47d661b80c42df6b6b0bc_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00020_3f77a67d63af8d57a4119efa6fe298c6_bfd31e5e6ba3c8df271e317b0d87576f_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00021_3f77a67d63af8d57a4119efa6fe298c6_614ee08af2499715e2b20b97d387fd92_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00022_8caa9e54b30e54edbdcbc771e7386fd7_a7c64ea280c0c19d81e43e3e272c12f5_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00023_8caa9e54b30e54edbdcbc771e7386fd7_11dbf2405e94335db8d8011db532a5ac_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00024_eb6f53ebf42ab3aa19d5e7cc362195c4_8ddcc6ca07bfbf89fe828d46a0f64e92_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00025_eb6f53ebf42ab3aa19d5e7cc362195c4_a967d061ad8acb167fbc7cb07f3f289b_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00026_d35b1a4107f0d52e18acdd7a9360ca85_a404014023088ae711fd4445d8b298b4_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00027_d35b1a4107f0d52e18acdd7a9360ca85_34f2d0c18511aa05a4d6dd8d514a0f00_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00028_215b14f6ff626394a625de6158e928c0_cb14b3265d736649686882aa860bcef0_png.png
+Saved: /workspace/eval/metrics_finetune_val/dinov3_base_focal_asymmetry/00029_215b14f6ff626394a625de6158e928c0_a1e6ff1084b1af114814a95a83f5e744_png.png
+
+Saved 30 visualization examples.
