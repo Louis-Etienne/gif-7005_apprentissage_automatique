@@ -45,31 +45,10 @@ des classes restent à confirmer.
 6. Analyse et interprétation des résultats.
 
 ## Structure du dépôt
-
-- `data/` : données locales, exclues de Git
-- `notebooks/` : notebooks Jupyter
-- `src/` : code Python réutilisable
-- `configs/` : configuration des expériences
-- `results/` : résultats et graphiques
+- `classification_cancer_task/` : Code pour la tâche de classification binaire cancéreux/sain
+- `classification_bi-rads_task/` : Code pour la tâche de classification bi-rads 1-2-3-4-5
+- `detection_task/` : Code pour la tâche de détection des bounding box des tissus cancéreux/sain
+- `pca_rgb_task/` : Code pour la tâche de projection des cartes de caractéristiques vers RGB
+- `**_task/results/` : résultats et graphiques
 - `docs/` : documentation scientifique
-- `affiche/` : livrable final
 
-## Équipe
-
-Projet réalisé par une équipe de quatre étudiants.
-
-## Statut
-
-Phase de familiarisation avec la littérature,
-les jeux de données et les modèles.
-
-## Installation du repo
-1. Installation des dépendances : 
-```
-uv sync
-```
-
-2. Installation des submodules :
-```
-git submodule update --init
-```
