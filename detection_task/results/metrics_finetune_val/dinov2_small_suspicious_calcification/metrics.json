@@ -1,0 +1,16 @@
+{
+    "dataset": "ViNDr",
+    "architecture": "dinov2_vits14",
+    "checkpoint": "/workspace/outputs_finetune_val/dinov2_small_suspicious_calcification/checkpoints/ViNDr/Concept-Detector/dinov2_vits14/lr_5e-05_epochs_120_concepts_Suspicious Calcification_alpha_0.25_gamma_2.0_score_th_0.05_data_frac_1.0_freeze_backbone_n/dinov2_vits14_seed_10_fold_0_best_auroc.pth",
+    "checkpoint_epoch": 52,
+    "iou_threshold": 0.5,
+    "score_threshold": 0.05,
+    "mean_ap": 0.07524207705084449,
+    "input_norm": "dino",
+    "average_precisions": {
+        "Suspicious Calcification": {
+            "AP": 0.07524207705084449,
+            "annotations": 115
+        }
+    }
+}

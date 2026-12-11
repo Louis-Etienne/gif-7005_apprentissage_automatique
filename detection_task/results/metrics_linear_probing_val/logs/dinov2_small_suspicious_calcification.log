@@ -1,0 +1,63 @@
+Device: cuda
+Loading CSV: /workspace/data/vindr_png/vindr_detection_v1_folds.csv
+Test images (ViNDr test split): 105
+Test batches: 15
+Initializing dinov2_vits14 detector...
+Input normalisation: dino
+DINOv2 input normalisation: dino (Mammo-FM mean=0.3089279, std=0.25053555408335154 -> ImageNet mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225))
+Loading dinov2_vits14 from torch.hub (github: facebookresearch/dinov2:b48308a394a04ccb9c4dd3a1f0a4daa1ce0579b8), hub pretrained weights: False
+Using cache found in /workspace/checkpoints/torch_hub/facebookresearch_dinov2_b48308a394a04ccb9c4dd3a1f0a4daa1ce0579b8
+[warn] DINOv2 is randomly initialised (--dinov2-pretrained n)
+Freezing the backbone of the image encode: n
+DINOv2: depth=12, embed_dim=384, taps=[5, 8, 11], C3/C4/C5 channels=(256, 512, 1024), vit_input_size=auto (ceil to multiple of 14), amp(bf16)=False
+Checkpoint loaded successfully: /workspace/outputs_linear_probing_val/dinov2_small_suspicious_calcification/checkpoints/ViNDr/Concept-Detector/dinov2_vits14/lr_5e-05_epochs_120_concepts_Suspicious Calcification_alpha_0.25_gamma_2.0_score_th_0.05_data_frac_1.0_freeze_backbone_y/dinov2_vits14_seed_10_fold_0_best_auroc.pth
+epoch: 25
+best_MAP: 0.2022
+
+Starting detection evaluation...
+1/1052/1053/1054/1055/1056/1057/1058/1059/10510/10511/10512/10513/10514/10515/10516/10517/10518/10519/10520/10521/10522/10523/10524/10525/10526/10527/10528/10529/10530/10531/10532/10533/10534/10535/10536/10537/10538/10539/10540/10541/10542/10543/10544/10545/10546/10547/10548/10549/10550/10551/10552/10553/10554/10555/10556/10557/10558/10559/10560/10561/10562/10563/10564/10565/10566/10567/10568/10569/10570/10571/10572/10573/10574/10575/10576/10577/10578/10579/10580/10581/10582/10583/10584/10585/10586/10587/10588/10589/10590/10591/10592/10593/10594/10595/10596/10597/10598/10599/105100/105101/105102/105103/105104/105105/1051/1052/1053/1054/1055/1056/1057/1058/1059/10510/10511/10512/10513/10514/10515/10516/10517/10518/10519/10520/10521/10522/10523/10524/10525/10526/10527/10528/10529/10530/10531/10532/10533/10534/10535/10536/10537/10538/10539/10540/10541/10542/10543/10544/10545/10546/10547/10548/10549/10550/10551/10552/10553/10554/10555/10556/10557/10558/10559/10560/10561/10562/10563/10564/10565/10566/10567/10568/10569/10570/10571/10572/10573/10574/10575/10576/10577/10578/10579/10580/10581/10582/10583/10584/10585/10586/10587/10588/10589/10590/10591/10592/10593/10594/10595/10596/10597/10598/10599/105100/105101/105102/105103/105104/105105/105
+mAP:
+Suspicious Calcification: 0.2063451734940467
+Metrics saved to: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/metrics.json
+
+============================================================
+                  DINOV2_VITS14 EVALUATION                  
+============================================================
+Suspicious Calcification      AP: 0.2063 Annotations: 115
+------------------------------------------------------------
+mAP@0.5: 0.2063
+============================================================
+
+Saving PNG examples to: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00000_b57b97020df361371ae1877080433275_5fe8350c930a08ebc532cbb304f5642a_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00001_b57b97020df361371ae1877080433275_7a6c57ce6034053ca02a8cd32549db7f_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00002_751ef8517c9221362d71e6326f622904_8f7ffe31b78dbfe056bb3c6be5a844db_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00003_751ef8517c9221362d71e6326f622904_195406593e99254943c994d82e22710a_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00004_de585e55834681c650d1f34ff21c2139_6ffb4582bf7434518000863d13bf8915_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00005_de585e55834681c650d1f34ff21c2139_27d9bf4e5b772624325d6232ffc8378a_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00006_4fc011ee4b49040648fdd2d3dcf883c3_a9c839293c5d12e8ccccd20281ffb692_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00007_4fc011ee4b49040648fdd2d3dcf883c3_f0e839f095171073b5348bb756afb32f_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00008_5988446083ab88daccc8fc5c6c679474_ebe0d766cf25c8576d78d0e7a351e39a_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00009_5988446083ab88daccc8fc5c6c679474_6539805fceb039119fb638034ffb5bd1_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00010_7eab495d8ae42610e89e53788db3e019_212bc03533346819d0c6d449d631f69f_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00011_7eab495d8ae42610e89e53788db3e019_e648eee49dff6f5a92bccdae2b8a48d0_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00012_e6f4f71e543f75cb1dd94388467a1ce2_aca3b43ea31f8a59d580742da52fc98f_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00013_e6f4f71e543f75cb1dd94388467a1ce2_deacf62d7ad07e061d0ab1d87f7d4be0_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00014_21fddc967eb5a31695a60d4bb075df7a_1a1d13244aaafa6a12988c4e1d3efe5b_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00015_21fddc967eb5a31695a60d4bb075df7a_ac546428a3bcaacc13ae92161932cc3d_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00016_f773364cb25ff6d46f85fcdbb0984ee7_e153f0c95056a74dfe8bc5c5260ee939_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00017_f773364cb25ff6d46f85fcdbb0984ee7_e49e6e054d2e93ed4de4b356626bc45f_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00018_840a2797a18347d1917cfa2872be1460_a43ee63a12b208e10ccc92eaaf330ab9_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00019_840a2797a18347d1917cfa2872be1460_aef03916de63955e9491414ef63c7b9e_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00020_7bb82359496060cc5af7fd939e760ff5_c778dbdfa83495f7c23657eef83802a8_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00021_9d70df5a83f33ec2d4c1f9eed8151f6e_3fcc4242c9e4a841fa6843880f1b18de_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00022_9d70df5a83f33ec2d4c1f9eed8151f6e_0d6987fc066d2fad238b5c15f4e9bf8e_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00023_9a6f70ccba8034a3d658f88677e4b553_2ee7f36fd6e157b40d4f0326f6fcc0d2_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00024_9a6f70ccba8034a3d658f88677e4b553_be2e2073d9caf3b04b697846ecdcccb6_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00025_4598a7b538afcbf6d6f0d71fb654dacd_ff1006f34fb13f42dff90aff81dc33ce_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00026_4598a7b538afcbf6d6f0d71fb654dacd_af9ae4f3a9ca14aa12966567ee6c5ba7_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00027_1734a10c08f2565315493df00a2fd134_df4b1cfb384dab76abc34cc4db0f5b30_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00028_0baef459a10e51c65302ddb63012c147_c53418f3bc12b3173db174c86ca11355_png.png
+Saved: /workspace/eval/metrics_linear_probing_val/dinov2_small_suspicious_calcification/00029_0baef459a10e51c65302ddb63012c147_7eb213019e972514b4ce6ccb53df509a_png.png
+
+Saved 30 visualization examples.

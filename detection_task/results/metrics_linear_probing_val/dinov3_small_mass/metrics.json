@@ -1,0 +1,16 @@
+{
+    "dataset": "ViNDr",
+    "architecture": "dinov3_vits16",
+    "checkpoint": "/workspace/outputs_linear_probing_val/dinov3_small_mass/checkpoints/ViNDr/Concept-Detector/dinov3_vits16/lr_5e-05_epochs_120_concepts_Mass_alpha_0.25_gamma_2.0_score_th_0.05_data_frac_1.0_freeze_backbone_y/dinov3_vits16_seed_10_fold_0_best_auroc.pth",
+    "checkpoint_epoch": 58,
+    "iou_threshold": 0.5,
+    "score_threshold": 0.05,
+    "mean_ap": 0.5279929534730078,
+    "input_norm": "dino",
+    "average_precisions": {
+        "Mass": {
+            "AP": 0.5279929534730078,
+            "annotations": 237
+        }
+    }
+}

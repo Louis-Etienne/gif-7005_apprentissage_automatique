@@ -1,0 +1,16 @@
+{
+    "dataset": "ViNDr",
+    "architecture": "dinov3_vitb16",
+    "checkpoint": "/workspace/outputs_finetune_val/dinov3_base_focal_asymmetry/checkpoints/ViNDr/Concept-Detector/dinov3_vitb16/lr_5e-05_epochs_120_concepts_Focal Asymmetry_alpha_0.25_gamma_2.0_score_th_0.05_data_frac_1.0_freeze_backbone_n/dinov3_vitb16_seed_10_fold_0_best_auroc.pth",
+    "checkpoint_epoch": 39,
+    "iou_threshold": 0.5,
+    "score_threshold": 0.05,
+    "mean_ap": 0.3994619653411249,
+    "input_norm": "dino",
+    "average_precisions": {
+        "Focal Asymmetry": {
+            "AP": 0.3994619653411249,
+            "annotations": 53
+        }
+    }
+}
